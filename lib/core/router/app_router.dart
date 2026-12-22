@@ -7,6 +7,9 @@ import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/presentation/settings_screen.dart';
+import '../../features/budget/presentation/budget_screen.dart';
+import '../../features/budget/presentation/manage_categories_screen.dart';
+import '../../features/budget/presentation/recurring_rules_screen.dart';
 import '../widgets/sync_status_chip.dart';
 
 class AppShellScaffold extends StatelessWidget {
@@ -172,16 +175,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/budget',
-                builder: (_, _) => const ModulePlaceholderScreen(
-                  title: 'Budget',
-                  subtitle: 'Fixed-precision student finance tracker.',
-                  icon: Icons.account_balance_wallet_rounded,
-                  features: [
-                    'Expense, income, refund & transfer accounting',
-                    'Custom categories & payment methods',
-                    'Recurring rules & monthly budget caps',
-                  ],
-                ),
+                builder: (_, _) => const BudgetScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'categories',
+                    builder: (_, _) => const ManageCategoriesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'recurring',
+                    builder: (_, _) => const RecurringRulesScreen(),
+                  ),
+                ],
               ),
             ],
           ),

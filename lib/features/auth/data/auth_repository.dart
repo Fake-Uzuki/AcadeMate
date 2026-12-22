@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/sync_engine.dart';
+import '../../../core/services/file_cleanup.dart';
 import '../../../core/services/notification_service.dart';
 import '../../../core/services/supabase_service.dart';
 
@@ -275,10 +276,5 @@ Future<void> wipeLocalUserData(AppDatabase? db, NotificationService notifs) asyn
 }
 
 Future<void> deleteSqliteFilesIfPresent(String basePath) async {
-  // Conditional stub avoids dart:io import errors on Web builds.
-  await deleteFilePlatform(basePath);
-}
-
-Future<void> deleteFilePlatform(String basePath) async {
-  // Overridden safely in platform-aware cleanup when running on mobile/desktop.
+  await deleteSqliteFiles(basePath);
 }

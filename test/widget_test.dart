@@ -152,9 +152,6 @@ void main() {
 
     await tester.tap(find.text('Budget'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Fixed-precision student finance tracker.'),
-      findsOneWidget,
-    );
+    expect(find.text('Transactions (0)'), findsOneWidget);
   });
 }

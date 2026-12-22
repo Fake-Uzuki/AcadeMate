@@ -1,9 +1,13 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/database/app_database.dart';
 import '../../../core/database/sync_engine.dart';
+import '../../../core/money/money.dart';
 import '../../../core/theme/theme_provider.dart';
+import '../../budget/presentation/budget_providers.dart';
 import '../data/auth_repository.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -14,8 +18,112 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  String _selectedCurrency = 'PHP';
-  int _weekStartDay = 1; // 1 = Monday, 7 = Sunday
+  Future<void> _updateProfile({
+    String? displayName,
+    String? currencyCode,
+    int? weekStartDay,
+    String? timezone,
+  }) async {
+    final db = ref.read(appDatabaseProvider).asData?.value;
+    final user = ref.read(currentUserProvider);
+    if (db == null || user == null) return;
+
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    await db.transaction(() async {
+      final existing = await (db.select(db.localProfiles)
+            ..where((t) => t.id.equals(user.id)))
+          .getSingleOrNull();
+      final nextName = (displayName ?? existing?.displayName ?? user.displayName).trim();
+      final nextCurrency = (currencyCode ?? existing?.currencyCode ?? 'PHP').toUpperCase();
+      final nextMinor = Money.defaultMinorUnitDigits(nextCurrency);
+      final nextWeekStart = weekStartDay ?? existing?.weekStartDay ?? 1;
+      final nextTimezone = timezone ?? existing?.timezone ?? 'UTC';
+      final baseVersion = existing?.version ?? 0;
+      final createdAt = existing?.createdAt ?? nowIso;
+
+      await db.into(db.localProfiles).insertOnConflictUpdate(
+            LocalProfilesCompanion.insert(
+              id: user.id,
+              displayName: Value(nextName.isEmpty ? 'Student' : nextName),
+              avatarUrl: Value(existing?.avatarUrl),
+              timezone: Value(nextTimezone),
+              weekStartDay: Value(nextWeekStart),
+              currencyCode: Value(nextCurrency),
+              currencyMinorUnit: Value(nextMinor),
+              pomodoroFocusSec: Value(existing?.pomodoroFocusSec ?? 1500),
+              pomodoroShortBreakSec: Value(existing?.pomodoroShortBreakSec ?? 300),
+              pomodoroLongBreakSec: Value(existing?.pomodoroLongBreakSec ?? 900),
+              pomodoroSessionsBeforeLongBreak:
+                  Value(existing?.pomodoroSessionsBeforeLongBreak ?? 4),
+              pomodoroAutoStartBreaks:
+                  Value(existing?.pomodoroAutoStartBreaks ?? false),
+              pomodoroAutoStartFocus:
+                  Value(existing?.pomodoroAutoStartFocus ?? false),
+              version: Value(baseVersion + 1),
+              createdAt: createdAt,
+              updatedAt: nowIso,
+            ),
+          );
+
+      await db.enqueueMutation(
+        entityType: 'profiles',
+        entityId: user.id,
+        operation: 'upsert',
+        baseVersion: baseVersion,
+        isNewLocalRecord: existing == null,
+        payload: {
+          'id': user.id,
+          'display_name': nextName.isEmpty ? 'Student' : nextName,
+          'timezone': nextTimezone,
+          'week_start_day': nextWeekStart,
+          'currency_code': nextCurrency,
+          'currency_minor_unit': nextMinor,
+          'updated_at': nowIso,
+        },
+      );
+    });
+
+    ref.read(syncEngineProvider)?.scheduleSync();
+    if (currencyCode != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Default currency set to $currencyCode. Existing records keep their original currency.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _editDisplayName(String current) async {
+    final controller = TextEditingController(text: current);
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Display Name'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 80,
+          decoration: const InputDecoration(labelText: 'Name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (updated != null && updated.isNotEmpty) {
+      await _updateProfile(displayName: updated);
+    }
+  }
 
   Future<void> _signOut() async {
     final db = ref.read(appDatabaseProvider).asData?.value;
@@ -131,10 +239,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
+    final profile = ref.watch(userProfileProvider).asData?.value;
     final themeMode = ref.watch(themeModeProvider);
     final syncStatus = ref.watch(syncStatusProvider).asData?.value ??
         const SyncStatus(kind: SyncStateKind.idle);
     final theme = Theme.of(context);
+
+    final displayName = profile?.displayName ?? user?.displayName ?? 'Student';
+    final currencyCode = profile?.currencyCode ?? 'PHP';
+    final weekStartDay = profile?.weekStartDay ?? 1;
+    final timezone = profile?.timezone ?? 'UTC';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -145,13 +259,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: ListTile(
               leading: CircleAvatar(
                 child: Text(
-                  (user?.displayName.isNotEmpty ?? false)
-                      ? user!.displayName[0].toUpperCase()
-                      : 'S',
+                  displayName.isNotEmpty ? displayName[0].toUpperCase() : 'S',
                 ),
               ),
-              title: Text(user?.displayName ?? 'Student'),
+              title: Text(displayName),
               subtitle: Text(user?.email ?? 'Not signed in'),
+              trailing: IconButton(
+                tooltip: 'Edit name',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _editDisplayName(displayName),
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -215,8 +332,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ListTile(
                   leading: const Icon(Icons.currency_exchange),
                   title: const Text('Default Currency'),
+                  subtitle: const Text('Existing transactions keep original code'),
                   trailing: DropdownButton<String>(
-                    value: _selectedCurrency,
+                    value: const ['PHP', 'USD', 'EUR', 'GBP', 'JPY']
+                            .contains(currencyCode)
+                        ? currencyCode
+                        : 'PHP',
                     underline: const SizedBox.shrink(),
                     items: const [
                       DropdownMenuItem(value: 'PHP', child: Text('PHP (₱)')),
@@ -226,7 +347,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       DropdownMenuItem(value: 'JPY', child: Text('JPY (¥)')),
                     ],
                     onChanged: (val) {
-                      if (val != null) setState(() => _selectedCurrency = val);
+                      if (val != null) _updateProfile(currencyCode: val);
                     },
                   ),
                 ),
@@ -235,16 +356,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   leading: const Icon(Icons.calendar_today_outlined),
                   title: const Text('Week Starts On'),
                   trailing: DropdownButton<int>(
-                    value: _weekStartDay,
+                    value: weekStartDay,
                     underline: const SizedBox.shrink(),
                     items: const [
                       DropdownMenuItem(value: 1, child: Text('Monday')),
                       DropdownMenuItem(value: 7, child: Text('Sunday')),
                     ],
                     onChanged: (val) {
-                      if (val != null) setState(() => _weekStartDay = val);
+                      if (val != null) _updateProfile(weekStartDay: val);
                     },
                   ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.public),
+                  title: const Text('Time Zone'),
+                  trailing: Text(timezone),
+                  onTap: () async {
+                    final localTz = DateTime.now().timeZoneName;
+                    await _updateProfile(timezone: localTz);
+                  },
                 ),
               ],
             ),
