@@ -10,7 +10,9 @@ import '../../features/auth/presentation/settings_screen.dart';
 import '../../features/budget/presentation/budget_screen.dart';
 import '../../features/budget/presentation/manage_categories_screen.dart';
 import '../../features/budget/presentation/recurring_rules_screen.dart';
+import '../../features/dashboard/presentation/home_dashboard_screen.dart';
 import '../../features/habits/presentation/habits_screen.dart';
+import '../../features/pomodoro/presentation/pomodoro_screen.dart';
 import '../widgets/sync_status_chip.dart';
 
 class AppShellScaffold extends StatelessWidget {
@@ -106,17 +108,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/home',
-                builder: (_, _) => const ModulePlaceholderScreen(
-                  title: 'Home',
-                  subtitle: 'Your unified daily AcadeMate dashboard.',
-                  icon: Icons.home_rounded,
-                  features: [
-                    'Daily Pomodoro focus minutes',
-                    'Due flashcards count',
-                    'Habit completion ratio (X / Y)',
-                    'Remaining monthly budget overview',
-                  ],
-                ),
+                builder: (_, _) => const HomeDashboardScreen(),
               ),
             ],
           ),
@@ -142,16 +134,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/focus',
-                builder: (_, _) => const ModulePlaceholderScreen(
-                  title: 'Focus',
-                  subtitle: 'Background-safe Pomodoro Study Timer.',
-                  icon: Icons.timer_rounded,
-                  features: [
-                    'Custom focus & break durations',
-                    'Monotonic clock accuracy across locks & restarts',
-                    'Duplicate-safe session history',
-                  ],
-                ),
+                builder: (_, _) => const PomodoroScreen(),
               ),
             ],
           ),
