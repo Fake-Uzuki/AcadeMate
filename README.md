@@ -37,3 +37,4 @@ Your all-in-one academic companion for **studying, focus, habits, and student fi
    flutter analyze
    flutter test
    ```
+5. Full manual & live Supabase testing checklist: see [TESTING_GUIDE.md](TESTING_GUIDE.md).

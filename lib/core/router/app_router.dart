@@ -13,7 +13,7 @@ import '../../features/budget/presentation/recurring_rules_screen.dart';
 import '../../features/dashboard/presentation/home_dashboard_screen.dart';
 import '../../features/habits/presentation/habits_screen.dart';
 import '../../features/pomodoro/presentation/pomodoro_screen.dart';
-import '../widgets/sync_status_chip.dart';
+import '../../features/study_notes/presentation/study_hub_screen.dart';
 
 class AppShellScaffold extends StatelessWidget {
   const AppShellScaffold({
@@ -116,17 +116,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/study',
-                builder: (_, _) => const ModulePlaceholderScreen(
-                  title: 'Study',
-                  subtitle: 'AI Notes Summarizer, Flashcards & Quizzes.',
-                  icon: Icons.menu_book_rounded,
-                  features: [
-                    'Text, PDF & image note uploads',
-                    'Gemini 2.5 Flash summaries with preview-before-save',
-                    'SM-2 spaced repetition flashcard decks',
-                    'MCQ, True/False & Short Answer quizzes',
-                  ],
-                ),
+                builder: (_, _) => const StudyHubScreen(),
               ),
             ],
           ),
